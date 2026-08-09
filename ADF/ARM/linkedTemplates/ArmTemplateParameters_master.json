@@ -1,0 +1,45 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "factoryName": {
+            "value": "OneHubADF2"
+        },
+        "LS_ADLS_OneHub2_accountKey": {
+            "value": ""
+        },
+        "LS_SourceSQL2_password": {
+            "value": ""
+        },
+        "LS_TargetSQL2_password": {
+            "value": ""
+        },
+        "LS_ADLS_OneHub2_properties_typeProperties_url": {
+            "value": "https://onehublakesolution002.dfs.core.windows.net/"
+        },
+        "LS_SourceSQL2_properties_typeProperties_server": {
+            "value": "onehubsqlserver003.database.windows.net"
+        },
+        "LS_SourceSQL2_properties_typeProperties_database": {
+            "value": "SourceSQLDB"
+        },
+        "LS_SourceSQL2_properties_typeProperties_userName": {
+            "value": "AnkurBansal633"
+        },
+        "LS_TargetSQL2_properties_typeProperties_server": {
+            "value": "onehubsqlserver003.database.windows.net"
+        },
+        "LS_TargetSQL2_properties_typeProperties_database": {
+            "value": "TargetSQLDB"
+        },
+        "LS_TargetSQL2_properties_typeProperties_userName": {
+            "value": "AnkurBansal633"
+        },
+        "containerUri": {
+            "value": ""
+        },
+        "containerSasToken": {
+            "value": ""
+        }
+    }
+}

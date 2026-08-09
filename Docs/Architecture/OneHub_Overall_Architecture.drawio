@@ -1,0 +1,76 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Page-1" id="gsttNxNvgykTHfBvng6q">
+    <mxGraphModel dx="1168" dy="763" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="SAP CSV" vertex="1">
+          <mxGeometry height="60" width="205" x="280" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-3" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="382" y="100" as="sourcePoint" />
+            <mxPoint x="382" y="140" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="PL_SAP_Bronze_Ingestion&amp;nbsp;" vertex="1">
+          <mxGeometry height="60" width="205" x="280" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ADLS Bronze&amp;nbsp;" vertex="1">
+          <mxGeometry height="60" width="205" x="280" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="PL_Bronze_To_Silver&amp;nbsp;" vertex="1">
+          <mxGeometry height="60" width="205" x="280" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ADLS Silver&amp;nbsp;" vertex="1">
+          <mxGeometry height="60" width="205" x="280" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-12" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Gold&lt;div&gt;Business-ready Data&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="205" x="280" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-17" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="382" y="190" as="sourcePoint" />
+            <mxPoint x="382" y="230" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-18" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="382" y="290" as="sourcePoint" />
+            <mxPoint x="382" y="330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-19" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="382" y="390" as="sourcePoint" />
+            <mxPoint x="382" y="430" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-20" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="382" y="490" as="sourcePoint" />
+            <mxPoint x="382" y="530" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-21" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;edgeStyle=elbowEdgeStyle;elbow=vertical;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="392" y="600" as="sourcePoint" />
+            <mxPoint x="340" y="650" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-24" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;edgeStyle=elbowEdgeStyle;elbow=vertical;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="390" y="600" as="sourcePoint" />
+            <mxPoint x="438" y="650" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-25" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Gold ADLS&amp;nbsp;" vertex="1">
+          <mxGeometry height="40" width="80" x="300" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="qj080dWXcT8QQ5aoZJfH-26" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Gold Tables&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;&amp;nbsp;&lt;/span&gt;" vertex="1">
+          <mxGeometry height="40" width="80" x="405" y="650" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

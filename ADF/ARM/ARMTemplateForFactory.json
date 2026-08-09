@@ -1,0 +1,2061 @@
+{
+    "$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "factoryName": {
+            "type": "string",
+            "metadata": "Data Factory name",
+            "defaultValue": "OneHubADF2"
+        },
+        "LS_ADLS_OneHub2_accountKey": {
+            "type": "secureString",
+            "metadata": "Secure string for 'accountKey' of 'LS_ADLS_OneHub2'"
+        },
+        "LS_SourceSQL2_password": {
+            "type": "secureString",
+            "metadata": "Secure string for 'password' of 'LS_SourceSQL2'"
+        },
+        "LS_TargetSQL2_password": {
+            "type": "secureString",
+            "metadata": "Secure string for 'password' of 'LS_TargetSQL2'"
+        },
+        "LS_ADLS_OneHub2_properties_typeProperties_url": {
+            "type": "string",
+            "defaultValue": "https://onehublakesolution002.dfs.core.windows.net/"
+        },
+        "LS_SourceSQL2_properties_typeProperties_server": {
+            "type": "string",
+            "defaultValue": "onehubsqlserver003.database.windows.net"
+        },
+        "LS_SourceSQL2_properties_typeProperties_database": {
+            "type": "string",
+            "defaultValue": "SourceSQLDB"
+        },
+        "LS_SourceSQL2_properties_typeProperties_userName": {
+            "type": "string",
+            "defaultValue": "AnkurBansal633"
+        },
+        "LS_TargetSQL2_properties_typeProperties_server": {
+            "type": "string",
+            "defaultValue": "onehubsqlserver003.database.windows.net"
+        },
+        "LS_TargetSQL2_properties_typeProperties_database": {
+            "type": "string",
+            "defaultValue": "TargetSQLDB"
+        },
+        "LS_TargetSQL2_properties_typeProperties_userName": {
+            "type": "string",
+            "defaultValue": "AnkurBansal633"
+        }
+    },
+    "variables": {
+        "factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+    },
+    "resources": [
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_SAP_Bronze_Ingestion')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "LKP_Get_Table_Config",
+                        "type": "Lookup",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "AzureSqlSource",
+                                "sqlReaderQuery": "SELECT\n    table_schema,\n    table_name,\n    source_type,\n    source_container,\n    target_layer\nFROM dbo.TableConfig\nWHERE source_type = 'SAP'\n  AND is_active = 1\nORDER BY table_name;",
+                                "queryTimeout": "02:00:00",
+                                "partitionOption": "None"
+                            },
+                            "dataset": {
+                                "referenceName": "DS_SQL_TableConfig",
+                                "type": "DatasetReference",
+                                "parameters": {}
+                            },
+                            "firstRowOnly": false
+                        }
+                    },
+                    {
+                        "name": "FE_SAP_Tables",
+                        "type": "ForEach",
+                        "dependsOn": [
+                            {
+                                "activity": "LKP_Get_Table_Config",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "userProperties": [],
+                        "typeProperties": {
+                            "items": {
+                                "value": "@activity('LKP_Get_Table_Config').output.value",
+                                "type": "Expression"
+                            },
+                            "isSequential": true,
+                            "activities": [
+                                {
+                                    "name": "Copy_SAP_To_Bronze",
+                                    "type": "Copy",
+                                    "dependsOn": [],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "source": {
+                                            "type": "DelimitedTextSource",
+                                            "storeSettings": {
+                                                "type": "AzureBlobFSReadSettings",
+                                                "recursive": true,
+                                                "wildcardFileName": {
+                                                    "value": "@concat(item().table_name, '.csv')",
+                                                    "type": "Expression"
+                                                },
+                                                "enablePartitionDiscovery": false
+                                            },
+                                            "formatSettings": {
+                                                "type": "DelimitedTextReadSettings"
+                                            }
+                                        },
+                                        "sink": {
+                                            "type": "DelimitedTextSink",
+                                            "storeSettings": {
+                                                "type": "AzureBlobFSWriteSettings"
+                                            },
+                                            "formatSettings": {
+                                                "type": "DelimitedTextWriteSettings",
+                                                "quoteAllText": true,
+                                                "fileExtension": ".txt"
+                                            }
+                                        },
+                                        "enableStaging": false,
+                                        "translator": {
+                                            "type": "TabularTranslator",
+                                            "typeConversion": true,
+                                            "typeConversionSettings": {
+                                                "allowDataTruncation": true,
+                                                "treatBooleanAsNumber": false
+                                            }
+                                        }
+                                    },
+                                    "inputs": [
+                                        {
+                                            "referenceName": "DelimitedText3",
+                                            "type": "DatasetReference",
+                                            "parameters": {}
+                                        }
+                                    ],
+                                    "outputs": [
+                                        {
+                                            "referenceName": "DS_ADLS_Bronze",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "Directory": {
+                                                    "value": "@concat(item().table_schema,'/',item().table_name)",
+                                                    "type": "Expression"
+                                                },
+                                                "FileName": {
+                                                    "value": "@concat(item().table_name,'.csv')",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-07-28T14:58:19Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_SQL_TableConfig')]",
+                "[concat(variables('factoryId'), '/datasets/DelimitedText3')]",
+                "[concat(variables('factoryId'), '/datasets/DS_ADLS_Bronze')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_Master_Orchestration')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "EXE_SAP_Bronze",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_SAP_Bronze_Ingestion",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "EXE_Bronze_To_Silver",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "EXE_SAP_Bronze",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_Bronze_To_Silver",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "EXE_SQL_To_Gold",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "EXE_Bronze_To_Silver",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_SQL_To_Gold",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-07-30T05:23:13Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/pipelines/PL_SAP_Bronze_Ingestion')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_Bronze_To_Silver')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_SQL_To_Gold')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_Bronze_To_Silver')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "LKP_Get_Silver_Config",
+                        "type": "Lookup",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "AzureSqlSource",
+                                "sqlReaderQuery": "SELECT\n    table_schema,\n    table_name,\n    source_type,\n    source_container,\n    target_layer\nFROM dbo.TableConfig\nWHERE target_layer = 'silver'\n  AND is_active = 1\nORDER BY table_name;",
+                                "queryTimeout": "02:00:00",
+                                "partitionOption": "None"
+                            },
+                            "dataset": {
+                                "referenceName": "DS_SQL_TableConfig",
+                                "type": "DatasetReference",
+                                "parameters": {}
+                            },
+                            "firstRowOnly": false
+                        }
+                    },
+                    {
+                        "name": "FE_Bronze_Tables",
+                        "type": "ForEach",
+                        "dependsOn": [
+                            {
+                                "activity": "LKP_Get_Silver_Config",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "userProperties": [],
+                        "typeProperties": {
+                            "items": {
+                                "value": "@activity('LKP_Get_Silver_Config').output.value",
+                                "type": "Expression"
+                            },
+                            "isSequential": true,
+                            "activities": [
+                                {
+                                    "name": "Copy_Bronze_To_Silver",
+                                    "type": "Copy",
+                                    "dependsOn": [],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "source": {
+                                            "type": "DelimitedTextSource",
+                                            "storeSettings": {
+                                                "type": "AzureBlobFSReadSettings",
+                                                "recursive": true,
+                                                "enablePartitionDiscovery": false
+                                            },
+                                            "formatSettings": {
+                                                "type": "DelimitedTextReadSettings"
+                                            }
+                                        },
+                                        "sink": {
+                                            "type": "DelimitedTextSink",
+                                            "storeSettings": {
+                                                "type": "AzureBlobFSWriteSettings"
+                                            },
+                                            "formatSettings": {
+                                                "type": "DelimitedTextWriteSettings",
+                                                "quoteAllText": true,
+                                                "fileExtension": ".txt"
+                                            }
+                                        },
+                                        "enableStaging": false,
+                                        "enableSkipIncompatibleRow": false,
+                                        "translator": {
+                                            "type": "TabularTranslator",
+                                            "typeConversion": true,
+                                            "typeConversionSettings": {
+                                                "allowDataTruncation": true,
+                                                "treatBooleanAsNumber": false
+                                            }
+                                        }
+                                    },
+                                    "inputs": [
+                                        {
+                                            "referenceName": "DS_ADLS_Bronze_Source",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "Directory": {
+                                                    "value": "@concat(item().table_schema,'/',item().table_name)",
+                                                    "type": "Expression"
+                                                },
+                                                "FileName": {
+                                                    "value": "@concat(item().table_name,'.csv')",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ],
+                                    "outputs": [
+                                        {
+                                            "referenceName": "DS_ADLS_Silver",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "Directory": {
+                                                    "value": "@concat(item().table_schema,'/',item().table_name)",
+                                                    "type": "Expression"
+                                                },
+                                                "FileName": {
+                                                    "value": "@concat(item().table_name,'.csv')",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-07-29T07:46:48Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_SQL_TableConfig')]",
+                "[concat(variables('factoryId'), '/datasets/DS_ADLS_Bronze_Source')]",
+                "[concat(variables('factoryId'), '/datasets/DS_ADLS_Silver')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_SQL_To_Gold')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "LKP_Get_SQL_Config",
+                        "type": "Lookup",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "AzureSqlSource",
+                                "sqlReaderQuery": "SELECT\n    table_schema,\n    table_name,\n    source_type,\n    source_container,\n    target_layer\nFROM dbo.TableConfig\nWHERE source_type = 'SQL'\n  AND target_layer = 'Gold'\n  AND is_active = 1\nORDER BY table_name;",
+                                "queryTimeout": "02:00:00",
+                                "partitionOption": "None"
+                            },
+                            "dataset": {
+                                "referenceName": "DS_SQL_TableConfig",
+                                "type": "DatasetReference",
+                                "parameters": {}
+                            },
+                            "firstRowOnly": false
+                        }
+                    },
+                    {
+                        "name": "FE_SQL_Tables",
+                        "type": "ForEach",
+                        "dependsOn": [
+                            {
+                                "activity": "LKP_Get_SQL_Config",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "userProperties": [],
+                        "typeProperties": {
+                            "items": {
+                                "value": "@activity('LKP_Get_SQL_Config').output.value",
+                                "type": "Expression"
+                            },
+                            "isSequential": true,
+                            "activities": [
+                                {
+                                    "name": "Copy_SQL_To_Gold",
+                                    "type": "Copy",
+                                    "dependsOn": [],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "source": {
+                                            "type": "AzureSqlSource",
+                                            "sqlReaderQuery": {
+                                                "value": "@concat(\n'SELECT * FROM ',\nitem().table_schema,\n'.',\nitem().table_name,\n' WHERE last_updated = (SELECT MAX(last_updated) FROM ',\nitem().table_schema,\n'.',\nitem().table_name,\n')'\n)",
+                                                "type": "Expression"
+                                            },
+                                            "queryTimeout": "02:00:00",
+                                            "partitionOption": "None"
+                                        },
+                                        "sink": {
+                                            "type": "DelimitedTextSink",
+                                            "storeSettings": {
+                                                "type": "AzureBlobFSWriteSettings"
+                                            },
+                                            "formatSettings": {
+                                                "type": "DelimitedTextWriteSettings",
+                                                "quoteAllText": true,
+                                                "fileExtension": ".txt"
+                                            }
+                                        },
+                                        "enableStaging": false,
+                                        "translator": {
+                                            "type": "TabularTranslator",
+                                            "typeConversion": true,
+                                            "typeConversionSettings": {
+                                                "allowDataTruncation": true,
+                                                "treatBooleanAsNumber": false
+                                            }
+                                        }
+                                    },
+                                    "inputs": [
+                                        {
+                                            "referenceName": "DS_Target_SQL",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "table_schema": {
+                                                    "value": "@item().table_schema",
+                                                    "type": "Expression"
+                                                },
+                                                "table_name": {
+                                                    "value": "@item().table_name",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ],
+                                    "outputs": [
+                                        {
+                                            "referenceName": "DS_ADLS_Gold",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "Directory": {
+                                                    "value": "@concat(item().table_schema,'/',item().table_name)",
+                                                    "type": "Expression"
+                                                },
+                                                "FileName": {
+                                                    "value": "@concat(item().table_name,'.csv')",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-07-31T07:44:59Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_SQL_TableConfig')]",
+                "[concat(variables('factoryId'), '/datasets/DS_Target_SQL')]",
+                "[concat(variables('factoryId'), '/datasets/DS_ADLS_Gold')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_SourceSQL_To_TargetSQL')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "LKP_Get_SQL_Table_Config",
+                        "type": "Lookup",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "AzureSqlSource",
+                                "sqlReaderQuery": "SELECT\n    table_schema,\n    table_name,\n    target_database\nFROM dbo.SqlTableConfig\nWHERE is_active = 1\nORDER BY table_name;",
+                                "queryTimeout": "02:00:00",
+                                "partitionOption": "None"
+                            },
+                            "dataset": {
+                                "referenceName": "DS_Source_SQL",
+                                "type": "DatasetReference",
+                                "parameters": {
+                                    "table_schema": {
+                                        "value": "dbo",
+                                        "type": "Expression"
+                                    },
+                                    "table_name": {
+                                        "value": "SqlTableConfig",
+                                        "type": "Expression"
+                                    }
+                                }
+                            },
+                            "firstRowOnly": false
+                        }
+                    },
+                    {
+                        "name": "FE_SQL_Tables",
+                        "type": "ForEach",
+                        "dependsOn": [
+                            {
+                                "activity": "LKP_Get_SQL_Table_Config",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "userProperties": [],
+                        "typeProperties": {
+                            "items": {
+                                "value": "@activity('LKP_Get_SQL_Table_Config').output.value",
+                                "type": "Expression"
+                            },
+                            "isSequential": false,
+                            "activities": [
+                                {
+                                    "name": "CPY_SourceSQL_To_TargetSQL",
+                                    "type": "Copy",
+                                    "dependsOn": [],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "source": {
+                                            "type": "AzureSqlSource",
+                                            "sqlReaderQuery": {
+                                                "value": "@concat(\n'SELECT * FROM ',\nitem().table_schema,\n'.',\nitem().table_name,\n' WHERE last_updated >= DATEADD(DAY,-12,GETDATE())'\n)",
+                                                "type": "Expression"
+                                            },
+                                            "queryTimeout": "02:00:00",
+                                            "partitionOption": "None"
+                                        },
+                                        "sink": {
+                                            "type": "AzureSqlSink",
+                                            "writeBehavior": "insert",
+                                            "sqlWriterUseTableLock": false
+                                        },
+                                        "enableStaging": false,
+                                        "translator": {
+                                            "type": "TabularTranslator",
+                                            "typeConversion": true,
+                                            "typeConversionSettings": {
+                                                "allowDataTruncation": true,
+                                                "treatBooleanAsNumber": false
+                                            }
+                                        }
+                                    },
+                                    "inputs": [
+                                        {
+                                            "referenceName": "DS_Source_SQL",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "table_schema": {
+                                                    "value": "@item().table_schema",
+                                                    "type": "Expression"
+                                                },
+                                                "table_name": {
+                                                    "value": "@item().table_name",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ],
+                                    "outputs": [
+                                        {
+                                            "referenceName": "DS_Target_SQL",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "table_schema": {
+                                                    "value": "@item().table_schema",
+                                                    "type": "Expression"
+                                                },
+                                                "table_name": {
+                                                    "value": "@item().table_name",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-07-30T15:06:01Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_Source_SQL')]",
+                "[concat(variables('factoryId'), '/datasets/DS_Target_SQL')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_Silver_To_Gold')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "SET_SAP_Table_List",
+                        "type": "SetVariable",
+                        "dependsOn": [],
+                        "policy": {
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "variableName": "SapTables",
+                            "value": {
+                                "value": "@createArray('MARA','VBAP','VBRK')",
+                                "type": "Expression"
+                            }
+                        }
+                    },
+                    {
+                        "name": "FE_SAP_Tables",
+                        "type": "ForEach",
+                        "dependsOn": [
+                            {
+                                "activity": "SET_SAP_Table_List",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "userProperties": [],
+                        "typeProperties": {
+                            "items": {
+                                "value": "@variables('SapTables')",
+                                "type": "Expression"
+                            },
+                            "isSequential": true,
+                            "activities": [
+                                {
+                                    "name": "GET_File_Metadata",
+                                    "type": "GetMetadata",
+                                    "dependsOn": [],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "dataset": {
+                                            "referenceName": "DS_ADLS_Silver_Binary",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "table_name": {
+                                                    "value": "@item()",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        },
+                                        "fieldList": [
+                                            "size"
+                                        ],
+                                        "storeSettings": {
+                                            "type": "AzureBlobFSReadSettings",
+                                            "recursive": true,
+                                            "enablePartitionDiscovery": false
+                                        },
+                                        "formatSettings": {
+                                            "type": "BinaryReadSettings"
+                                        }
+                                    }
+                                },
+                                {
+                                    "name": "IF_Largest_File",
+                                    "type": "IfCondition",
+                                    "dependsOn": [
+                                        {
+                                            "activity": "GET_File_Metadata",
+                                            "dependencyConditions": [
+                                                "Succeeded"
+                                            ]
+                                        }
+                                    ],
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "expression": {
+                                            "value": "@greater(\n    activity('GET_File_Metadata').output.size,\n    variables('LargestFileSize')\n)",
+                                            "type": "Expression"
+                                        },
+                                        "ifTrueActivities": [
+                                            {
+                                                "name": "SET_Largest_File_Size",
+                                                "type": "SetVariable",
+                                                "dependsOn": [],
+                                                "policy": {
+                                                    "secureOutput": false,
+                                                    "secureInput": false
+                                                },
+                                                "userProperties": [],
+                                                "typeProperties": {
+                                                    "variableName": "LargestFileSize",
+                                                    "value": {
+                                                        "value": "@activity('GET_File_Metadata').output.size",
+                                                        "type": "Expression"
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "name": "SET_Largest_Table",
+                                                "type": "SetVariable",
+                                                "dependsOn": [
+                                                    {
+                                                        "activity": "SET_Largest_File_Size",
+                                                        "dependencyConditions": [
+                                                            "Succeeded"
+                                                        ]
+                                                    }
+                                                ],
+                                                "policy": {
+                                                    "secureOutput": false,
+                                                    "secureInput": false
+                                                },
+                                                "userProperties": [],
+                                                "typeProperties": {
+                                                    "variableName": "LargestTable",
+                                                    "value": {
+                                                        "value": "@item()",
+                                                        "type": "Expression"
+                                                    }
+                                                }
+                                            }
+                                        ]
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "CPY_Largest_File_To_Gold",
+                        "type": "Copy",
+                        "dependsOn": [
+                            {
+                                "activity": "FE_SAP_Tables",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "BinarySource",
+                                "storeSettings": {
+                                    "type": "AzureBlobFSReadSettings",
+                                    "recursive": true
+                                },
+                                "formatSettings": {
+                                    "type": "BinaryReadSettings"
+                                }
+                            },
+                            "sink": {
+                                "type": "BinarySink",
+                                "storeSettings": {
+                                    "type": "AzureBlobFSWriteSettings"
+                                }
+                            },
+                            "enableStaging": false
+                        },
+                        "inputs": [
+                            {
+                                "referenceName": "DS_ADLS_Silver_Binary",
+                                "type": "DatasetReference",
+                                "parameters": {
+                                    "table_name": {
+                                        "value": "@variables('LargestTable')",
+                                        "type": "Expression"
+                                    }
+                                }
+                            }
+                        ],
+                        "outputs": [
+                            {
+                                "referenceName": "DS_ADLS_Gold_Binary",
+                                "type": "DatasetReference",
+                                "parameters": {
+                                    "table_name": {
+                                        "value": "@variables('LargestTable')",
+                                        "type": "Expression"
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "variables": {
+                    "SapTables": {
+                        "type": "Array"
+                    },
+                    "LargestTable": {
+                        "type": "String"
+                    },
+                    "LargestFileSize": {
+                        "type": "Integer",
+                        "defaultValue": 0
+                    }
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-07-31T06:18:59Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_ADLS_Silver_Binary')]",
+                "[concat(variables('factoryId'), '/datasets/DS_ADLS_Gold_Binary')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_Latest_SQL_To_Gold')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "LKP_Get_SQL_Config",
+                        "type": "Lookup",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "AzureSqlSource",
+                                "sqlReaderQuery": "SELECT\n    table_schema,\n    table_name\nFROM dbo.SqlTableConfig\nWHERE is_active = 1\nORDER BY table_name;",
+                                "queryTimeout": "02:00:00",
+                                "partitionOption": "None"
+                            },
+                            "dataset": {
+                                "referenceName": "DS_Source_SQL",
+                                "type": "DatasetReference",
+                                "parameters": {
+                                    "table_schema": {
+                                        "value": "dbo",
+                                        "type": "Expression"
+                                    },
+                                    "table_name": {
+                                        "value": "SqlTableConfig",
+                                        "type": "Expression"
+                                    }
+                                }
+                            },
+                            "firstRowOnly": false
+                        }
+                    },
+                    {
+                        "name": "FE_SQL_Tables",
+                        "type": "ForEach",
+                        "dependsOn": [
+                            {
+                                "activity": "LKP_Get_SQL_Config",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "userProperties": [],
+                        "typeProperties": {
+                            "items": {
+                                "value": "@activity('LKP_Get_SQL_Config').output.value",
+                                "type": "Expression"
+                            },
+                            "isSequential": true,
+                            "activities": [
+                                {
+                                    "name": "LKP_Get_Max_LastUpdated",
+                                    "type": "Lookup",
+                                    "dependsOn": [],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "source": {
+                                            "type": "AzureSqlSource",
+                                            "sqlReaderQuery": {
+                                                "value": "@concat(\n'SELECT MAX(last_updated) AS LatestDate FROM ',\nitem().table_schema,\n'.',\nitem().table_name\n)",
+                                                "type": "Expression"
+                                            },
+                                            "queryTimeout": "02:00:00",
+                                            "partitionOption": "None"
+                                        },
+                                        "dataset": {
+                                            "referenceName": "DS_Target_SQL",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "table_schema": {
+                                                    "value": "@item().table_schema",
+                                                    "type": "Expression"
+                                                },
+                                                "table_name": {
+                                                    "value": "@item().table_name",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                {
+                                    "name": "IF_New_Latest_Table",
+                                    "type": "IfCondition",
+                                    "dependsOn": [
+                                        {
+                                            "activity": "LKP_Get_Max_LastUpdated",
+                                            "dependencyConditions": [
+                                                "Succeeded"
+                                            ]
+                                        }
+                                    ],
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "expression": {
+                                            "value": "@greater(\nticks(activity('LKP_Get_Max_LastUpdated').output.firstRow.LatestDate),\nticks(variables('LatestTimestamp'))\n)",
+                                            "type": "Expression"
+                                        },
+                                        "ifTrueActivities": [
+                                            {
+                                                "name": "SET_LatestTimestamp",
+                                                "type": "SetVariable",
+                                                "dependsOn": [],
+                                                "policy": {
+                                                    "secureOutput": false,
+                                                    "secureInput": false
+                                                },
+                                                "userProperties": [],
+                                                "typeProperties": {
+                                                    "variableName": "LatestTimestamp",
+                                                    "value": {
+                                                        "value": "@activity('LKP_Get_Max_LastUpdated').output.firstRow.LatestDate",
+                                                        "type": "Expression"
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "name": "SET_LatestTable",
+                                                "type": "SetVariable",
+                                                "dependsOn": [
+                                                    {
+                                                        "activity": "SET_LatestTimestamp",
+                                                        "dependencyConditions": [
+                                                            "Succeeded"
+                                                        ]
+                                                    }
+                                                ],
+                                                "policy": {
+                                                    "secureOutput": false,
+                                                    "secureInput": false
+                                                },
+                                                "userProperties": [],
+                                                "typeProperties": {
+                                                    "variableName": "LatestTable",
+                                                    "value": {
+                                                        "value": "@item().table_name",
+                                                        "type": "Expression"
+                                                    }
+                                                }
+                                            }
+                                        ]
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "CPY_Latest_SQL_To_Gold",
+                        "type": "Copy",
+                        "dependsOn": [
+                            {
+                                "activity": "FE_SQL_Tables",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "AzureSqlSource",
+                                "sqlReaderQuery": {
+                                    "value": "@concat(\n'SELECT * FROM dbo.',\nvariables('LatestTable')\n)",
+                                    "type": "Expression"
+                                },
+                                "queryTimeout": "02:00:00",
+                                "partitionOption": "None"
+                            },
+                            "sink": {
+                                "type": "DelimitedTextSink",
+                                "storeSettings": {
+                                    "type": "AzureBlobFSWriteSettings",
+                                    "copyBehavior": "PreserveHierarchy"
+                                },
+                                "formatSettings": {
+                                    "type": "DelimitedTextWriteSettings",
+                                    "quoteAllText": true,
+                                    "fileExtension": ".txt"
+                                }
+                            },
+                            "enableStaging": false,
+                            "translator": {
+                                "type": "TabularTranslator",
+                                "typeConversion": true,
+                                "typeConversionSettings": {
+                                    "allowDataTruncation": true,
+                                    "treatBooleanAsNumber": false
+                                }
+                            }
+                        },
+                        "inputs": [
+                            {
+                                "referenceName": "DS_Target_SQL",
+                                "type": "DatasetReference",
+                                "parameters": {
+                                    "table_schema": {
+                                        "value": "dbo",
+                                        "type": "Expression"
+                                    },
+                                    "table_name": {
+                                        "value": "@variables('LatestTable')",
+                                        "type": "Expression"
+                                    }
+                                }
+                            }
+                        ],
+                        "outputs": [
+                            {
+                                "referenceName": "DS_ADLS_Gold_SQL",
+                                "type": "DatasetReference",
+                                "parameters": {
+                                    "table_name": {
+                                        "value": "@variables('LatestTable')",
+                                        "type": "Expression"
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "variables": {
+                    "LatestTable": {
+                        "type": "String"
+                    },
+                    "LatestTimestamp": {
+                        "type": "String",
+                        "defaultValue": "1900-01-01"
+                    }
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-07-31T10:26:06Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_Source_SQL')]",
+                "[concat(variables('factoryId'), '/datasets/DS_Target_SQL')]",
+                "[concat(variables('factoryId'), '/datasets/DS_ADLS_Gold_SQL')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_SQL_TableConfig')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SourceSQL2",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "AzureSqlTable",
+                "schema": [
+                    {
+                        "name": "table_schema",
+                        "type": "varchar"
+                    },
+                    {
+                        "name": "table_name",
+                        "type": "varchar"
+                    },
+                    {
+                        "name": "source_type",
+                        "type": "varchar"
+                    },
+                    {
+                        "name": "source_container",
+                        "type": "varchar"
+                    },
+                    {
+                        "name": "target_layer",
+                        "type": "varchar"
+                    },
+                    {
+                        "name": "is_active",
+                        "type": "bit"
+                    }
+                ],
+                "typeProperties": {
+                    "schema": "dbo",
+                    "table": "TableConfig"
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SourceSQL2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DelimitedText1')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": "MARA.csv",
+                        "fileSystem": "sap-source"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "material_no",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_description",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_type",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_group",
+                        "type": "String"
+                    },
+                    {
+                        "name": "industry_sector",
+                        "type": "String"
+                    },
+                    {
+                        "name": "plant",
+                        "type": "String"
+                    },
+                    {
+                        "name": "storage_location",
+                        "type": "String"
+                    },
+                    {
+                        "name": "base_unit",
+                        "type": "String"
+                    },
+                    {
+                        "name": "purchasing_group",
+                        "type": "String"
+                    },
+                    {
+                        "name": "valuation_class",
+                        "type": "String"
+                    },
+                    {
+                        "name": "manufacturer",
+                        "type": "String"
+                    },
+                    {
+                        "name": "country_of_origin",
+                        "type": "String"
+                    },
+                    {
+                        "name": "gross_weight",
+                        "type": "String"
+                    },
+                    {
+                        "name": "net_weight",
+                        "type": "String"
+                    },
+                    {
+                        "name": "volume_metric",
+                        "type": "String"
+                    },
+                    {
+                        "name": "created_date",
+                        "type": "String"
+                    },
+                    {
+                        "name": "last_updated",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DelimitedText2')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": "MARA.csv",
+                        "folderPath": "SAP/MARA",
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": []
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DelimitedText3')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": "MARA.csv",
+                        "fileSystem": "sap-source"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "material_no",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_description",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_type",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_group",
+                        "type": "String"
+                    },
+                    {
+                        "name": "industry_sector",
+                        "type": "String"
+                    },
+                    {
+                        "name": "plant",
+                        "type": "String"
+                    },
+                    {
+                        "name": "storage_location",
+                        "type": "String"
+                    },
+                    {
+                        "name": "base_unit",
+                        "type": "String"
+                    },
+                    {
+                        "name": "purchasing_group",
+                        "type": "String"
+                    },
+                    {
+                        "name": "valuation_class",
+                        "type": "String"
+                    },
+                    {
+                        "name": "manufacturer",
+                        "type": "String"
+                    },
+                    {
+                        "name": "country_of_origin",
+                        "type": "String"
+                    },
+                    {
+                        "name": "gross_weight",
+                        "type": "String"
+                    },
+                    {
+                        "name": "net_weight",
+                        "type": "String"
+                    },
+                    {
+                        "name": "volume_metric",
+                        "type": "String"
+                    },
+                    {
+                        "name": "created_date",
+                        "type": "String"
+                    },
+                    {
+                        "name": "last_updated",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_ADLS_Bronze')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "Directory": {
+                        "type": "string"
+                    },
+                    "FileName": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": {
+                            "value": "@dataset().FileName",
+                            "type": "Expression"
+                        },
+                        "folderPath": {
+                            "value": "@dataset().Directory",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": []
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_ADLS_Silver')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "Directory": {
+                        "type": "string"
+                    },
+                    "FileName": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": {
+                            "value": "@dataset().FileName",
+                            "type": "Expression"
+                        },
+                        "folderPath": {
+                            "value": "@dataset().Directory",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": []
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_ADLS_Bronze_Source')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "Directory": {
+                        "type": "string"
+                    },
+                    "FileName": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": {
+                            "value": "@dataset().FileName",
+                            "type": "Expression"
+                        },
+                        "folderPath": {
+                            "value": "@dataset().Directory",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "material_no",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_description",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_type",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_group",
+                        "type": "String"
+                    },
+                    {
+                        "name": "industry_sector",
+                        "type": "String"
+                    },
+                    {
+                        "name": "plant",
+                        "type": "String"
+                    },
+                    {
+                        "name": "storage_location",
+                        "type": "String"
+                    },
+                    {
+                        "name": "base_unit",
+                        "type": "String"
+                    },
+                    {
+                        "name": "purchasing_group",
+                        "type": "String"
+                    },
+                    {
+                        "name": "valuation_class",
+                        "type": "String"
+                    },
+                    {
+                        "name": "manufacturer",
+                        "type": "String"
+                    },
+                    {
+                        "name": "country_of_origin",
+                        "type": "String"
+                    },
+                    {
+                        "name": "gross_weight",
+                        "type": "String"
+                    },
+                    {
+                        "name": "net_weight",
+                        "type": "String"
+                    },
+                    {
+                        "name": "volume_metric",
+                        "type": "String"
+                    },
+                    {
+                        "name": "created_date",
+                        "type": "String"
+                    },
+                    {
+                        "name": "last_updated",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_SQL_Source')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SourceSQL2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "SchemaName": {
+                        "type": "string"
+                    },
+                    "TableName": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "AzureSqlTable",
+                "schema": [],
+                "typeProperties": {
+                    "schema": {
+                        "value": "@dataset().SchemaName",
+                        "type": "Expression"
+                    },
+                    "table": {
+                        "value": "@dataset().TableName",
+                        "type": "Expression"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SourceSQL2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_ADLS_Gold')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "Directory": {
+                        "type": "string"
+                    },
+                    "FileName": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": {
+                            "value": "@dataset().FileName",
+                            "type": "Expression"
+                        },
+                        "folderPath": {
+                            "value": "@dataset().Directory",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "gold"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": []
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_Target_SQL')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_TargetSQL2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "table_schema": {
+                        "type": "string"
+                    },
+                    "table_name": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "AzureSqlTable",
+                "schema": [],
+                "typeProperties": {
+                    "schema": {
+                        "value": "@dataset().table_schema",
+                        "type": "Expression"
+                    },
+                    "table": {
+                        "value": "@dataset().table_name",
+                        "type": "Expression"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_TargetSQL2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_Source_SQL')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SourceSQL2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "table_schema": {
+                        "type": "string"
+                    },
+                    "table_name": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "AzureSqlTable",
+                "schema": [],
+                "typeProperties": {
+                    "schema": {
+                        "value": "@dataset().table_schema",
+                        "type": "Expression"
+                    },
+                    "table": {
+                        "value": "@dataset().table_name",
+                        "type": "Expression"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SourceSQL2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_ADLS_Gold_Binary')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "table_name": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "Binary",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": {
+                            "value": "@concat(dataset().table_name, '.csv')",
+                            "type": "Expression"
+                        },
+                        "folderPath": {
+                            "value": "@concat('SAP/', dataset().table_name)",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "gold"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_ADLS_Silver_Binary')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "table_name": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "Binary",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": {
+                            "value": "@concat(dataset().table_name, '.csv')",
+                            "type": "Expression"
+                        },
+                        "folderPath": {
+                            "value": "@concat('SAP/', dataset().table_name)",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_ADLS_Gold_SQL')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_ADLS_OneHub2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "table_name": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileName": {
+                            "value": "@concat(dataset().table_name,'.csv')",
+                            "type": "Expression"
+                        },
+                        "folderPath": {
+                            "value": "@concat('SQL/', dataset().table_name)",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "gold"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "sales_document",
+                        "type": "String"
+                    },
+                    {
+                        "name": "item_number",
+                        "type": "String"
+                    },
+                    {
+                        "name": "material_no",
+                        "type": "String"
+                    },
+                    {
+                        "name": "customer_id",
+                        "type": "String"
+                    },
+                    {
+                        "name": "plant",
+                        "type": "String"
+                    },
+                    {
+                        "name": "storage_location",
+                        "type": "String"
+                    },
+                    {
+                        "name": "quantity",
+                        "type": "String"
+                    },
+                    {
+                        "name": "unit_price",
+                        "type": "String"
+                    },
+                    {
+                        "name": "discount",
+                        "type": "String"
+                    },
+                    {
+                        "name": "tax",
+                        "type": "String"
+                    },
+                    {
+                        "name": "total_amount",
+                        "type": "String"
+                    },
+                    {
+                        "name": "currency",
+                        "type": "String"
+                    },
+                    {
+                        "name": "volume_metric",
+                        "type": "String"
+                    },
+                    {
+                        "name": "created_date",
+                        "type": "String"
+                    },
+                    {
+                        "name": "last_updated",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_ADLS_OneHub2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/LS_ADLS_OneHub2')]",
+            "type": "Microsoft.DataFactory/factories/linkedServices",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "annotations": [],
+                "type": "AzureBlobFS",
+                "typeProperties": {
+                    "url": "[parameters('LS_ADLS_OneHub2_properties_typeProperties_url')]",
+                    "accountKey": {
+                        "type": "SecureString",
+                        "value": "[parameters('LS_ADLS_OneHub2_accountKey')]"
+                    }
+                }
+            },
+            "dependsOn": []
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/LS_SourceSQL2')]",
+            "type": "Microsoft.DataFactory/factories/linkedServices",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "annotations": [],
+                "type": "AzureSqlDatabase",
+                "typeProperties": {
+                    "server": "[parameters('LS_SourceSQL2_properties_typeProperties_server')]",
+                    "database": "[parameters('LS_SourceSQL2_properties_typeProperties_database')]",
+                    "encrypt": "mandatory",
+                    "trustServerCertificate": false,
+                    "authenticationType": "SQL",
+                    "userName": "[parameters('LS_SourceSQL2_properties_typeProperties_userName')]",
+                    "password": {
+                        "type": "SecureString",
+                        "value": "[parameters('LS_SourceSQL2_password')]"
+                    }
+                }
+            },
+            "dependsOn": []
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/LS_TargetSQL2')]",
+            "type": "Microsoft.DataFactory/factories/linkedServices",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "annotations": [],
+                "type": "AzureSqlDatabase",
+                "typeProperties": {
+                    "server": "[parameters('LS_TargetSQL2_properties_typeProperties_server')]",
+                    "database": "[parameters('LS_TargetSQL2_properties_typeProperties_database')]",
+                    "encrypt": "mandatory",
+                    "trustServerCertificate": false,
+                    "authenticationType": "SQL",
+                    "userName": "[parameters('LS_TargetSQL2_properties_typeProperties_userName')]",
+                    "password": {
+                        "type": "SecureString",
+                        "value": "[parameters('LS_TargetSQL2_password')]"
+                    }
+                }
+            },
+            "dependsOn": []
+        }
+    ]
+}
